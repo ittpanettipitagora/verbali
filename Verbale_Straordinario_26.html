@@ -1716,24 +1716,36 @@ gw-radio label.gw-radio__input-label u {
                     <option value="NO" selected="selected">No</option>
                     <option value="SI">Sì</option>
                 </select>
-                <span class="text-xs text-gray-600 ml-2">Con "Sì" si aggiunge il punto "Provvedimenti disciplinari" in coda all'O.d.g.; se la riunione è online, si svolge sulla piattaforma Camelot.</span>
+                <span class="text-xs text-gray-600 ml-2">Con "Sì" l'O.d.g. si divide in due parti: "Provvedimenti disciplinari" con la sola componente docente e "Delibera sanzioni disciplinari" con i rappresentanti di genitori e studenti; se la riunione è online, si svolge sulla piattaforma Camelot.</span>
             </div>
             <h2 class="text-lg font-semibold mb-3 border-b pb-2">O.d.g.</h2>
             <div class="text-sm space-y-1 text-gray-700">
                 
                 
                 <!-- Contenitore per i punti O.d.g. dinamici -->
+                <p class="solo-disc titolo-parte font-semibold mt-2">CON LA SOLA COMPONENTE DOCENTE:</p>
                 <div id="dynamic-odg-list" class="space-y-1 mt-2">
                     <!-- I nuovi punti O.d.g. appariranno qui (es. 7., 8., ...) -->
                 </div>
                 <div id="odg-disc" class="solo-disc flex items-center space-x-2 mt-1">
-                    <label class="font-semibold num-disc">1.</label>
+                    <label class="font-semibold num-disc1">1.</label>
                     <span>Provvedimenti disciplinari.</span>
                 </div>
-                <!-- Bottone per aggiungere punti O.d.g. -->
+                <!-- Bottone per aggiungere punti O.d.g. (prima parte) -->
                 <div class="mt-3 no-print">
-                    <button type="button" onclick="addDynamicOdgPoint()" class="bg-blue-500 hover:bg-blue-600 text-white text-xs py-1 px-3 rounded-lg">
-                        + Aggiungi punto O.d.g.
+                    <button type="button" onclick="addDynamicOdgPoint(1)" class="bg-blue-500 hover:bg-blue-600 text-white text-xs py-1 px-3 rounded-lg">
+                        + Aggiungi punto O.d.g.<span class="solo-disc"> (sola componente docente)</span>
+                    </button>
+                </div>
+                <p class="solo-disc titolo-parte font-semibold mt-3">CON LA PARTECIPAZIONE DELLA COMPONENTE RAPPRESENTANTI GENITORI E STUDENTESSE/STUDENTI:</p>
+                <div id="dynamic-odg-list-2" class="solo-disc space-y-1 mt-1"></div>
+                <div id="odg-disc2" class="solo-disc flex items-center space-x-2 mt-1">
+                    <label class="font-semibold num-disc2">2.</label>
+                    <span>Delibera sanzioni disciplinari.</span>
+                </div>
+                <div class="mt-3 no-print solo-disc">
+                    <button type="button" onclick="addDynamicOdgPoint(2)" class="bg-blue-500 hover:bg-blue-600 text-white text-xs py-1 px-3 rounded-lg">
+                        + Aggiungi punto O.d.g. (con i rappresentanti)
                     </button>
                 </div>
 
@@ -1841,22 +1853,25 @@ gw-radio label.gw-radio__input-label u {
         </div>
 
         <!-- PROVVEDIMENTI DISCIPLINARI -->
+        <div id="sezione-disc1" class="solo-disc mb-6">
+            <h3 class="text-md font-semibold text-gray-800 mb-2 uppercase"><span class="num-disc1">1.</span> Provvedimenti disciplinari</h3>
+            <p class="mb-1">Il Consiglio di Classe, alla sola presenza dei docenti, esamina i fatti oggetto di contestazione disciplinare e discute le eventuali sanzioni da proporre, che saranno deliberate nella seconda parte della riunione, dopo l’audizione degli studenti interessati<span class="solo-diurno"> e dei rispettivi familiari/tutori</span>:</p>
+            <textarea class="form-textarea" placeholder="Fatti esaminati, studenti coinvolti, sanzioni proposte..."></textarea>
+        </div>
+
+        <hr class="my-8 border-t-2 border-gray-300">
+
+        <p class="solo-disc titolo-parte font-semibold mb-4">CON LA PARTECIPAZIONE DELLA COMPONENTE RAPPRESENTANTI GENITORI E STUDENTESSE/STUDENTI</p>
+        <div id="dynamic-svolgimento-points-2" class="solo-disc space-y-6 mb-6"></div>
+
+<!-- DELIBERA SANZIONI DISCIPLINARI -->
         <div id="sezione-disc" class="solo-disc mb-6">
-            <h3 class="text-md font-semibold text-gray-800 mb-2 uppercase"><span class="num-disc">1.</span> Provvedimenti disciplinari</h3>
+            <h3 class="text-md font-semibold text-gray-800 mb-2 uppercase"><span class="num-disc2">2.</span> Delibera sanzioni disciplinari</h3>
             <div id="disc-blocchi"></div>
             <div class="no-print mt-2">
                 <button type="button" onclick="addBloccoDisc()" class="bg-green-500 hover:bg-green-600 text-white text-xs py-1 px-3 rounded-lg">+ Aggiungi studente/studentessa</button>
             </div>
         </div>
-
-        <hr class="my-8 border-t-2 border-gray-300">
-
-        
-       
-        
-        
-            
-            <textarea class="form-textarea" placeholder="Inserire qui l’eventuale partecipazione dei rappresentanti genitori-studenti e condivisione delle eventuali decisioni e/o osservazioni" style="height: 80px;"></textarea>
       
 
 
@@ -1972,10 +1987,22 @@ gw-radio label.gw-radio__input-label u {
             "5ITES": ["SAPONARO ANNAMARIA"]
         };
 
+        // Numerazione continua: punti prima parte, provvedimenti, punti con i rappresentanti, delibera
         function numeraDisc() {
-            let max = 0;
-            document.querySelectorAll('#dynamic-odg-list label').forEach(l => { const n = parseInt(l.textContent); if (n > max) max = n; });
-            document.querySelectorAll('.num-disc').forEach(e => e.textContent = (max + 1) + '.');
+            const disc = document.body.classList.contains('disciplinare');
+            let n = 0;
+            const numera = item => {
+                n++;
+                const id = item.id.replace('odg-item-', '');
+                item.querySelectorAll('.num-p').forEach(e => e.textContent = n + '.');
+                const h = document.querySelector(`#svolgimento-title-${id} .num-p`);
+                if (h) h.textContent = n + '.';
+            };
+            document.querySelectorAll('#dynamic-odg-list > .odg-dinamico').forEach(numera);
+            document.querySelectorAll('.num-disc1').forEach(e => e.textContent = (n + 1) + '.');
+            if (disc) n++;
+            document.querySelectorAll('#dynamic-odg-list-2 > .odg-dinamico').forEach(numera);
+            document.querySelectorAll('.num-disc2').forEach(e => e.textContent = (n + 1) + '.');
         }
 
         function aggiornaCorsoDisc() {
@@ -2141,6 +2168,7 @@ gw-radio label.gw-radio__input-label u {
             const c = document.getElementById('selectClasse').value;
             document.body.classList.toggle('serale', /S$/.test(c));
             if (document.querySelectorAll('.disc-blocco').length === 0) popolaSelectAlunni();
+            document.querySelectorAll('[id^="odg-item-"]').forEach(e => { const k = parseInt(e.id.replace('odg-item-', '')); if (k >= nextOdgPoint) nextOdgPoint = k + 1; });
             applicaDisciplinare();
             aggiornaTuttiBlocchiDisc();
             ['modalitaOnline', 'modalitaPresenza'].forEach(id => document.getElementById(id).addEventListener('change', aggiornaTuttiBlocchiDisc));
@@ -3002,74 +3030,44 @@ gw-radio label.gw-radio__input-label u {
         }
 
         // Funzione per aggiungere un punto O.d.g. e la relativa sezione Svolgimento
-        function addDynamicOdgPoint() {
-            const odgList = document.getElementById('dynamic-odg-list');
-            const svolgimentoPoints = document.getElementById('dynamic-svolgimento-points');
-            
-            const pointNumber = nextOdgPoint; // Usa il numero corrente
-            
-            // 1. Crea la riga nell'O.d.g.
+        function addDynamicOdgPoint(parte) {
+            const p2 = parte === 2;
+            const odgList = document.getElementById(p2 ? 'dynamic-odg-list-2' : 'dynamic-odg-list');
+            const svolgimentoPoints = document.getElementById(p2 ? 'dynamic-svolgimento-points-2' : 'dynamic-svolgimento-points');
+            const id = nextOdgPoint; // identificativo unico (il numero mostrato è calcolato da numeraDisc)
+
             const odgDiv = document.createElement('div');
-            odgDiv.id = `odg-item-${pointNumber}`;
-            odgDiv.className = 'flex items-center space-x-2';
+            odgDiv.id = `odg-item-${id}`;
+            odgDiv.className = 'flex items-center space-x-2 odg-dinamico';
             odgDiv.innerHTML = `
-                <label class="font-semibold">${pointNumber}.</label>
-                <input type="text" 
-                       class="form-input flex-grow text-sm" 
-                       placeholder="Titolo del nuovo punto O.d.g..."
-                       oninput="updateSvolgimentoTitle(${pointNumber}, this.value)">
-                <button type="button" 
-                        onclick="removeDynamicOdgPoint(${pointNumber})" 
-                        class="bg-red-500 hover:bg-red-600 text-white text-xs py-1 px-2 rounded-lg no-print">
-                    Rimuovi
-                </button>
-            `;
+                <label class="font-semibold num-p"></label>
+                <input type="text" class="form-input flex-grow text-sm" placeholder="Titolo del nuovo punto O.d.g..." oninput="updateSvolgimentoTitle(${id}, this.value)">
+                <button type="button" onclick="removeDynamicOdgPoint(${id})" class="bg-red-500 hover:bg-red-600 text-white text-xs py-1 px-2 rounded-lg no-print">Rimuovi</button>`;
             odgList.appendChild(odgDiv);
 
-            // 2. Crea la sezione nello Svolgimento
             const svolgimentoDiv = document.createElement('div');
-            svolgimentoDiv.id = `svolgimento-point-${pointNumber}`;
-            svolgimentoDiv.innerHTML = ` 
-                <h3 id="svolgimento-title-${pointNumber}" class="text-md font-semibold text-gray-800 mb-2 uppercase">${pointNumber}. ...</h3>
-                <textarea class="form-textarea" placeholder="Discussione punto ${pointNumber}: Inserire qui interventi e/o criticità emerse e le successive delibere del CdC"></textarea>
-            `;
+            svolgimentoDiv.id = `svolgimento-point-${id}`;
+            svolgimentoDiv.innerHTML = `
+                <h3 id="svolgimento-title-${id}" class="text-md font-semibold text-gray-800 mb-2 uppercase"><span class="num-p"></span> <span class="tit-p">...</span></h3>
+                <textarea class="form-textarea" placeholder="Discussione: inserire qui interventi e/o criticità emerse e le successive delibere del CdC"></textarea>`;
             svolgimentoPoints.appendChild(svolgimentoDiv);
-            
-            // 3. Inizializza l'auto-resize sulla nuova textarea
-            const newTextarea = svolgimentoDiv.querySelector('textarea');
-            if (newTextarea) {
-                newTextarea.removeEventListener('input', onTextareaInput);
-                newTextarea.addEventListener('input', onTextareaInput);
-                // autoResizeTextarea(newTextarea); // MODIFICA: Rimosso da qui
-            }
+            const ta = svolgimentoDiv.querySelector('textarea');
+            ta.addEventListener('input', onTextareaInput);
 
-            nextOdgPoint++; // Incrementa per il prossimo click
+            nextOdgPoint++;
             numeraDisc();
         }
 
-        // Funzione per aggiornare il titolo nello Svolgimento
-        function updateSvolgimentoTitle(pointNumber, newTitle) {
-            const titleElement = document.getElementById(`svolgimento-title-${pointNumber}`);
-            if (titleElement) {
-                titleElement.textContent = `${pointNumber}. ${newTitle || '...'}`;
-            }
+        function updateSvolgimentoTitle(id, newTitle) {
+            const t = document.querySelector(`#svolgimento-title-${id} .tit-p`);
+            if (t) t.textContent = newTitle || '...';
         }
 
-        // Funzione per rimuovere un punto O.d.g. dinamico
-        function removeDynamicOdgPoint(pointNumber) {
-            const odgItem = document.getElementById(`odg-item-${pointNumber}`);
-            if (odgItem) {
-                odgItem.remove();
-            }
-            
-            const svolgimentoItem = document.getElementById(`svolgimento-point-${pointNumber}`);
-            if (svolgimentoItem) {
-                svolgimentoItem.remove();
-            }
-            // Non decrementiamo nextOdgPoint per semplicità
+        function removeDynamicOdgPoint(id) {
+            const a = document.getElementById(`odg-item-${id}`); if (a) a.remove();
+            const b = document.getElementById(`svolgimento-point-${id}`); if (b) b.remove();
             numeraDisc();
         }
-
 
         // Aggiunto listener per popolare il menu all'avvio
       // Aggiunto listener per popolare il menu all'avvio
@@ -3682,6 +3680,8 @@ function gestisciModalita() {
             nextOdgPoint = 1; // Resetta il contatore
             document.getElementById('dynamic-odg-list').innerHTML = '';
             document.getElementById('dynamic-svolgimento-points').innerHTML = '';
+            document.getElementById('dynamic-odg-list-2').innerHTML = '';
+            document.getElementById('dynamic-svolgimento-points-2').innerHTML = '';
             document.getElementById('disc-blocchi').innerHTML = '';
             document.getElementById('toggleDisciplinare').value = 'NO';
             applicaDisciplinare();
@@ -3720,6 +3720,7 @@ body.disciplinare .solo-meet { display: none !important; }
 .disc-campo { border: 1px solid #d1d5db; border-radius: 0.25rem; padding: 0.15rem 0.35rem; background: #fff; }
 .disc-campo.w-full { width: 100%; }
 .disc-print { display: none; }
+.titolo-parte { text-align: left !important; break-after: avoid; page-break-after: avoid; }
 .mb-1 { margin-bottom: 0.25rem; }
 @media print {
   .disc-blocco { border: none; padding: 0; background: transparent; margin-bottom: 0.8rem; }
