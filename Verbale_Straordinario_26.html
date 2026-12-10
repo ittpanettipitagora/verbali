@@ -1608,7 +1608,7 @@ gw-radio label.gw-radio__input-label u {
             <div>
                 <!-- MODIFICA: Aggiunto onchange per popolare tabella docenti E RAPPRESENTANTI -->
                 <strong>Consiglio della classe:</strong>
-                <select id="selectClasse" class="form-input w-32" onchange="aggiornaCodiceRiunione(); popolaTabellaDocenti();">
+                <select id="selectClasse" class="form-input w-32" onchange="aggiornaCodiceRiunione(); popolaTabellaDocenti(); aggiornaCorsoDisc();">
                     <option value="-" selected="selected">-</option>
                     <optgroup label="Diurno">
                     <option value="1A">1A</option>
@@ -1710,6 +1710,14 @@ gw-radio label.gw-radio__input-label u {
 
         <!-- SEZIONE 3: O.d.g. -->
         <div class="mb-6">
+            <div class="domanda-box no-print">
+                Sono previsti provvedimenti disciplinari?
+                <select id="toggleDisciplinare" onchange="applicaDisciplinare()">
+                    <option value="NO" selected="selected">No</option>
+                    <option value="SI">Sì</option>
+                </select>
+                <span class="text-xs text-gray-600 ml-2">Con "Sì" si aggiunge il punto "Provvedimenti disciplinari" in coda all'O.d.g.; se la riunione è online, si svolge sulla piattaforma Camelot.</span>
+            </div>
             <h2 class="text-lg font-semibold mb-3 border-b pb-2">O.d.g.</h2>
             <div class="text-sm space-y-1 text-gray-700">
                 
@@ -1717,6 +1725,10 @@ gw-radio label.gw-radio__input-label u {
                 <!-- Contenitore per i punti O.d.g. dinamici -->
                 <div id="dynamic-odg-list" class="space-y-1 mt-2">
                     <!-- I nuovi punti O.d.g. appariranno qui (es. 7., 8., ...) -->
+                </div>
+                <div id="odg-disc" class="solo-disc flex items-center space-x-2 mt-1">
+                    <label class="font-semibold num-disc">1.</label>
+                    <span>Provvedimenti disciplinari.</span>
                 </div>
                 <!-- Bottone per aggiungere punti O.d.g. -->
                 <div class="mt-3 no-print">
@@ -1807,7 +1819,7 @@ gw-radio label.gw-radio__input-label u {
                 
                 <!-- Aggiunto id="cellaGaranzia" e style="display: none;" -->
                 <td class="border border-gray-300 p-2 align-top text-sm" id="cellaGaranzia" style="display: none;">
-                    La stabilità di connessione e le misure di tutela dei dati personali sono garantite dal dominio “panettipitagora.edu.it”.
+                    <span class="solo-meet">La stabilità di connessione e le misure di tutela dei dati personali sono garantite dal dominio “panettipitagora.edu.it”.</span><span class="solo-disc">La riunione si svolge sulla piattaforma Camelot, conforme alle specifiche tecniche richieste dal MIM per lo svolgimento delle riunioni collegiali on-line a carattere deliberativo, come previsto dall’allegato tecnico della nota MIM prot. n. 3803 del 30-06-2026: l’invito con il link di accesso è stato inviato per mail a tutti i partecipanti, <span class="solo-diurno">compresi i familiari/tutori degli studenti interessati</span><span class="solo-serale">compresi gli studenti interessati</span> dal provvedimento disciplinare. La stabilità di connessione e le misure di tutela dei dati personali sono garantite dalla piattaforma Camelot.</span>
                 </td>
             </tr>
         </tbody>
@@ -1826,6 +1838,15 @@ gw-radio label.gw-radio__input-label u {
         <!-- Contenitore per i punti Svolgimento dinamici -->
         <div id="dynamic-svolgimento-points" class="space-y-6 mb-6"> <!-- Aggiunto mb-6 per spazio -->
             <!-- Le nuove sezioni del verbale appariranno qui -->
+        </div>
+
+        <!-- PROVVEDIMENTI DISCIPLINARI -->
+        <div id="sezione-disc" class="solo-disc mb-6">
+            <h3 class="text-md font-semibold text-gray-800 mb-2 uppercase"><span class="num-disc">1.</span> Provvedimenti disciplinari</h3>
+            <div id="disc-blocchi"></div>
+            <div class="no-print mt-2">
+                <button type="button" onclick="addBloccoDisc()" class="bg-green-500 hover:bg-green-600 text-white text-xs py-1 px-3 rounded-lg">+ Aggiungi studente/studentessa</button>
+            </div>
         </div>
 
         <hr class="my-8 border-t-2 border-gray-300">
@@ -1866,6 +1887,265 @@ gw-radio label.gw-radio__input-label u {
     <script>
         // MODIFICA: Contatore O.d.g. parte da 7
         let nextOdgPoint = 1; 
+        // =====================================================================
+        // PROVVEDIMENTI DISCIPLINARI
+        // =====================================================================
+        const datiAlunni = {
+            "1A": ["ARMENISE ANTONIO", "BLASI ELENA", "CASSANO FRANCESCO", "DE LUCCI DOMENICO", "DENITTO IVAN", "FANELLI ALESSANDRO", "MACCHIA MATTEO", "MAGGIO PASQUALE", "MANCINI CRISTIAN", "MANDOLA MARTINA", "MASTROPIERRO MATTIA PIO", "MEREUTA ADELINA", "MORELLI PIETRO", "PASTORE GRETA", "PERRONE JACOPO", "PETTRONE ANTONIO", "RICCO YARI", "RIZZI CRISTIAN", "ROTUNNO MATTEO", "SASSANELLI LEONARDO", "TEDONE ALESSANDRO"],
+            "1B": ["BIANCO DIEGO", "CALABRESE ALESSIA", "CHIAROMONTE GIUSEPPE", "CUZZI ANNA MARIA", "DE SERIO MICHELE", "FAVUZZI MARCO", "GIUSTINO MATTEO", "LEPORE MARIA", "MALTONE LUCIA", "MARCHITELLI ANNALISA", "MONNO NICHOLAS", "PANAROSA ANTONIO", "PENTRELLI ANDREA", "PERSIA MATTIA", "PIEPOLI DIMITRI", "PILOLLA CAROLINE", "RECCHIA MARIO ANTONIO", "SANTORO FEDERICO", "SANTORO GABRIELE", "SCARPELLI LUCA", "SCHINO CRISTIAN", "STRAGAPEDE AFRO", "TURSO MATTIA"],
+            "1C": ["ANACLERIO VITO", "ANGIULLI NICOLA", "BALICE ALESSANDRO", "CAPODIFERRO DOMENICO", "COLAIANNI FRANCESCO", "DE BARTOLO ENRICO", "DE MARZO NICOLO' MARIA", "DENTICO SAMUELE", "DI LENA LUCA", "GIOVANNELLI ANTONIO", "GRIECO KEVIN", "LIVORTI GIULIO", "MARCADONNA SAMUEL", "PANAROSA ALESSIO", "PARTIPILO COSIMO SAMUEL", "RIZZI EMANUELE", "RIZZI GIOVANNI DANIELE", "SPICONARDO FRANCESCO PIO", "TEDESCO ANTHONY", "TRICARICO ALESSIO", "VALERIO ANDREA PIO", "VANZANELLI MATTIA", "VOGLIOSO MATTEO"],
+            "1D": ["ARMENISE MATTIA", "ARMENISE MICHELE", "CAPUTO DARIO", "CLORI ANDREA", "DANZA FABIO", "DE CRISTOFARO MICHELE", "DE GIULIO GABRIELE", "DETOMA DANILO", "FIORE LUIGI", "IELPO ANTONIO", "LIVORTI SAMUEL", "LOISI NICOLA", "MELLUSO ALESSANDRO", "MURGU NATAN BENJAMIN", "OWOBU MARIO", "PANZARINO LUCA", "PERILLO ALESSANDRO", "PERRELLI ALEANDRO", "PICCOLINO NICOLA", "SCHIRONE VINCENZO", "TRITTO SALVATORE", "TROCCOLI ALESSANDRO", "VERROCA FRANCESCO"],
+            "1E": ["CHIURLIA NICOLA", "CICE PETRELLI ANDREA", "DAMIANI GIOVANNI", "DE CARO ANTONIO", "DE FLORIO MATTEO", "DE MUSSO NICOLA", "GELAO GIULIA", "GRAZIOSO SIMONE", "IACOBELLIS MATTIA", "IANNACCONE ALESSIA", "JAMAL SHURUYA", "KHARASHVILI ZURA", "LOLLINO ANDREA", "MANGINO GIOVANNI", "MANNA GABRIEL", "MENOLASCINA JACOPO", "MONGUR MUBTASIN FUAD", "SPENNATO MARCO", "TRIZIO ALESSANDRO"],
+            "1F": ["BASSO LUCA AUGUSTO", "CENTARO LORENZO", "COLAIANNI ALESSIO", "DE TULLIO VITO", "DEL CAMPO ANDREA", "FRANCO VITO", "FUMAI ANGELO", "GRASSO FRANCESCO", "IULIANO PIERFRANCESCO", "LOSURDO DOMENICO", "LOTITO GABRIELE", "MAGGIPINTO SIMONE", "MAGRADZE OMIKO", "MIDILI ALESSANDRO", "NAVARRO FONTANA AQUILES AMILCAR", "NICASSIO GIORGIO", "PARISI VITO", "SIDELLA ANTONIO", "TSKHADADZE GABRIELI", "URBANO ALESSANDRO", "XU CHRISTIAN"],
+            "1G": ["BARBONE FRANCESCO", "BODINI ARTEM LUCIO", "CATALANO ANTONIO", "CHEN ANTONIO", "DE PASQUALE JACOPO", "FALLACARA GABRIELE", "HAXHIRAJ ORGEN", "LOMBARDI FRANCESCO", "LOVINO ANGELO", "MILELLA GIANDOMENICO", "MODUGNO DOMINICK", "POLICASTRO STEFANO", "PONTRELLI MICHELANGELO", "PUTIGNANO CRISTIAN", "REVAZISHVILI GUGA", "ROVVIAL ABDULMOIZ", "SCARAMUZZI GIUSEPPE", "SPINA DOMENICO", "TALPUR MIR MUBARAK ALI", "TAMBOIA ALESSANDRO", "TRAVERSA DAVIDE", "VITALE SAMUELE"],
+            "1H": ["BHUIYAN NAFISA KAISER", "CAVONE FRANCESCO", "DE CESARE ALESSIO", "DILETTUSO EMANUELE PIETRO", "DILETTUSO MICHELE", "GIRONE MATTEO", "HOSSAIN SUBAITA", "LOSETO GABRIELE", "MASCIOPINTO NICOLA SAMUELE", "MASTRONARDI PIETRO", "MOW MOWMITA BARUA", "NITTI SIMONE", "PALMISANO FABIO", "POLITO CHRISTIAN", "POLITO RICCARDO", "RUGGIERO DANIELE", "SHUJA MUHAMMAD", "SOLDO PIETRO", "TOMASICCHIO SAMUELE", "VLAD ALESSANDRO GABRIEL", "ZACCHEO MICHELLE"],
+            "1I": ["ALBERGO NICOLAS", "ATTOLICO ANTONIO", "BAVARO ALESSIO", "BRUNETTI ARISTODEMO", "CARONE LUCA", "D'AGOSTINO GABRIELE SAVERIO", "D'ALESSANDRO ERMANNO", "DE NICOLO' ANDREA", "DI TERLIZZI GIUSEPPE", "DI TULLIO FLAVIO", "FLORIO ALESSIO", "HASHMI ZIYAM", "LAGIOIA DOMENICO", "LALARIO GIUSEPPE", "LOMBARDI SABINO ANTONIO", "LONGO GIACOMO", "LORUSSO ADRIANO", "META RIGERS", "PAGLIONICO DANIEL", "POPEO ALESSIO", "RABBI FAZLE", "SCARAFILE DAVIDE", "SOMMA ROBERTO"],
+            "1L": ["ANNOSCIA ANDREA", "BIZZOCO GABRIELE", "BIZZOCO PIETRO", "BOCCOLA CLAUDIO VALENTINO", "ESPOSITO SALVATORE", "GIORDANO FRANCESCO SAVERIO", "ITALIANO FRANCESCO", "LASTELLA LORENZO", "MAGGI GIORGIO", "MARANGELLI ALESSIO", "MARINO ALESSIO VINCENZO", "MARSICO ANDREA", "MASCI RAFFAELE", "MONTRONE ROBERTO", "PALMISANO FRANCESCO", "PASTORE ANTONIO FRANCESCO", "PERLINO NICOLA", "RICCI DAVIDE", "ROTOLO VITO MICHELE", "RUBINO MATTIA", "SALATINO ANTONIO", "SALVATORE DAVIDE", "SAVINO ANGELO", "TAVANO CHRISTIAN"],
+            "1M": ["AMORUSO FRANCESCO", "ARMENISE GIUSEPPE", "CARNIMEO LEONARDO", "CASELLA-CECERE GAETANO", "DELLISANTI GIOVANNI PAOLO", "FIORE LUCA", "GIANNICO GIUSEPPE", "GIL CHILLE JHONATAN GABRIEL", "GIRARDI GABRIELE", "LOSACCO MATTIA NICOLA", "MANCHISI VITO FRANCESCO", "MIRENDA DANIELE", "PARTIPILO DAVIDE", "PEPE SALVATORE PIO", "PERRELLI ARMANDO", "PETRONI GABRIELE", "RICCI FRANCESCO", "SABATO DOMENICO", "SCARPA VALENTINO", "TANGORRA EMANUELE", "TUNZI FRANCESCO", "VEGA GARCIA JHANIEL ALEJANDRO", "VOLPE AGOSTINO", "VOLPE GABRIELE"],
+            "2A": ["BANDINI NICOLA", "CAMPANELLI GIULIA", "CARELLA VANNY", "CASCARANO DIEGO ANTONIO", "CASTAGNA MARCO", "CAVALIERE ANNA", "CAVONE ANDREA", "CENKA MIKAELA", "COLACICCO LUCIA", "COSTANTINO DANIELE", "D'ANGELO GABRIELE", "DIMINNO NATHAN", "FOCARAZZO MICHELE", "LABBRINO FRANCESCA", "LITURRI SAMUEL", "LUBISCO GERMANO", "MARCHIONNA MATTIA", "MINCUZZI MARIASTELLA", "ORLANDO GIOVANNI", "ORTOLANO GABRIELE", "PIACENTINI MATTIA CESARE", "SCANNI FRANCESCO", "SCARGIALI FRANCESCO", "SIRAGO FABIO", "TROCCOLI ALESSIA", "VALROSSO GIOVANNI", "VILLANI CHIARA"],
+            "2B": ["ABBATANTUONO EMANUELE", "ARMENISE MARIANNA", "BONANTE LOREDANA", "CASCIONE AMBROGIO ALESSIO", "CHIEPPA FLAVIO", "COZZI FEDERICA", "DI CIAULA VITO", "ELIA CRISTIAN", "FALLACARA COSIMO", "FIORETTI DANILO", "GARRET DARIO", "GELSOMINI NICHOLAS", "KUMAR DENIS", "LOSACCO ANNA", "MASTROMARINO MIRIAM", "MILELLA FRANCESCO", "MUROLO MARCO", "NATALE FRANCESCO", "PALELLA VITO", "PALMIERI MICHELE", "PICCIALLO KLARISSA", "RIZZI ELIANA", "ROSSIELLO ROBERTO", "SANTAMARIA GIOVANNI", "SILECCHIA COSIMO DAMIANO", "TOLENTINO MARMOLEJOS DARLENY", "VITARIELLO VINCENT"],
+            "2C": ["CAMPANELLI MATTIA", "CIARAVOLO GIOVANNI PAOLO", "CIAVARELLA GIUSEPPE", "CUTRIGNELLI ALESSANDRO", "D'AQUINO VITO WALTER", "DE FILIPPIS DARIO", "FASANO ALESSIO", "LAPOMARDA ALESSANDRO", "LUCCHESE MARCO", "MARTIRADONNA GIUSEPPE", "NUOVO NICOLA", "PEZZAROSSA PIETRO", "SCARDICCHIO DANIELE", "SCHIAVONE ANDREA PASQUALE", "SEBASTIANI DAVIDE", "SERAFINI DANIELE", "SORANNO FRANCESCO", "ZONNO FRANCESCO"],
+            "2D": ["BALICE GIUSEPPE", "BOTTALICO ANDREA", "CALIA ROCCO", "CARULLI CLAUDIA", "CARUSO ALESSIO", "CASTRIOTTA MARCO", "FICELE GIORGIA", "KAPANADZE GIORGI", "MANZARI FRANCESCO PIO", "NARDELLI PAOLO", "PASTORE ANDREA", "PENNELLI MICHELE", "PICCINNO RICCARDO", "RICCO STEFANO", "ROMANAZZI CRISTIANO", "RUBINO ANTONIO", "SASSO VINCENZO", "SCIACOVELLI MATTIA", "SLIMANI ABDARAHMANE", "VURRO ANDREA"],
+            "2E": ["BELVISO NICOLA", "BORREGGINE LEONARDO FILIPPO", "BUSCO ANDREA", "CARONE GIANFRANCO", "CASSANO GABRIELE FRANCESCO", "CORALLO MARIANO", "COSTANTINO NICOLA", "DE BENEDICTIS ANTONIO", "GJOKA HAKI", "HASAN IQBAL MEHRAB", "LAVOPA GIOSUE'", "MAZZACANE RAFFAELE NICOLAS", "MITAROTONDA DAVIDE", "NONIKASHVILI MARIAMI", "PALMISANO VINCENZO", "PETTI MARCO", "RICCI GIUSEPPE", "TOMASELLI FRANCESCO"],
+            "2F": ["ALBERGA NICOLO'", "ARGONDIZZA MATTIA", "ARMENISE GABRIELE", "BELLOMO GABRIELE", "CICCHELLI FRANCESCO", "DE TULLIO FRANCESCO CLETO", "DI CANIO ADRIANO", "GRANDOLFO MICHELE", "GRECO DAVIDE", "KONGTO RACHANON", "LONGO VITO", "MATERA MATTIA", "MICCOLI GABRIEL", "MORETTI VITO", "SILVESTRIS CHRISTIAN", "SPICONARDO NICOLAS"],
+            "2G": ["CALABRESE MICHELE", "CIANCI FRANCESCO", "DE PALO MARCELLO", "DI RELLA PAVEL", "KARTAL CAN TACIM", "LORUSSO PAOLO", "LUVERA NICOLA", "MARRA COSIMO", "MONACHINO GIANLUCA", "MONTARULI CRISTIAN", "PALMITESSA ALESSANDRO", "SALVATORE DAVIDE", "SCATTARELLI DOMENICO", "SEMERARO LEONARDO", "STALLONE RAFFAELE"],
+            "2H": ["BERARDI FRANCESCO", "CASSANO ANDREA", "CORINNA NICOLÒ", "DEL CONSOLE NICOLA", "DELMEDICO FRANCESCO", "DI MAURO CHRISTIAN", "GAMBACORTA DAVIDE", "GATTI GIUSEPPE", "GELAO ANDREA", "GELAO FRANCESCO", "IACOBBE FRANCESCO", "MATTEO DANIEL", "MINENNA VITTORIO", "MINERVA MATTIA", "MININNI SAMUELE", "MORA FLAVIO", "ROMITO LUCA", "SERINI LUCA"],
+            "2I": ["BAUTISTA KLEIN HENSLEY", "BINETTI ANGELO SERGIO", "BONANTE DANIELE DONATO", "BONERBA MATTIA", "BRUNO ROBERTO PIO", "BUFO VITTORIANO ANTONIO", "CHIRONNA ALESSIO", "CORALLO DALILA", "DE BENEDICTIS CLAUDIO", "DE FANO NICOLA", "DE PALMA SAMUELE", "FASANO MICHELE", "FERRARA MARISOL LOLA", "GARGANO ALESSANDRO", "LOPORCARO ANDREA", "MILELLA ANDREA", "NOCCHIERE LORENZO VITO", "PEPE KEVIN", "SALTARELLI SAMUELE", "SELVAGGI BENIAMINO", "VERGARA SOFIA"],
+            "2L": ["CHIARAPPA ALESSANDRO", "DASIA CHRISTIAN", "DE RENZIO FRANCESCO", "DIDONA GABRIELE", "GATTULLI GIULIO", "MAIURANO ALESSANDRO", "OLIVIERI GIULIO NICOLA", "PECONIO VITO", "PETRUZZELLI MATTEO", "PIGNATELLI ETTORE", "RUGGIERO FLAVIO", "SANTORO PIERDAVIDE", "SOKO EDLIR PIO", "SORRENTINO ALESSANDRO", "VALENTE FRANCESCO CARLO"],
+            "3ITCA_A": ["CANNITO FRANCESCO", "CARICOLA GIORGIA", "DAMIANI FRANCESCO", "DI GIOIA DANIEL", "FALCO GABRIEL", "FALLACARA GIUSEPPE", "GALLIANO COSIMO", "GNONI CHIARA", "MINENNA FRANCESCO", "MODUGNO MICHELE", "PALMISANO MICHELE", "ROBLES SAVERIO", "SARACINO SAMUELE", "SICILIANO ALESSIO", "SPADA GIUSEPPE", "STRAMAGLIA GABRIELE", "TERRONE ROCCO", "TOSCANO GIOVANNI", "ZACCARIA NOEMI"],
+            "3ITCA_B": ["ANGARANO FEDERICO", "AVELLINO CHRISTIAN", "CICINELLI FRANCESCO", "DIFILIPPO FLAVIO", "FANTASIA NOEMI", "FORNARELLI ANDREA", "GURI DEVIS", "MAGALETTI SIMONA", "MARI MARTINA", "MARZULLO LUCA", "NACHERLILLA MATTIA", "PADOVANO MARCO", "PAPARELLA ANTONIO", "PREZIOSA ALESSANDRO", "SCHIAVONE GIORGIA", "TRINCI GIUSEPPE", "VENKETASAMY VALENTINA"],
+            "3ITCA_C": ["AGOLLI ARMANDA", "ANACLERIO FRANCESCO", "BRANDONISIO BENITO", "BRUNO NICOLAS", "BULABON JARED JOSEPH", "D'ALESIO FABIO", "DE IURE ERIKA", "DE SANTIS CRISTIAN", "DI PALMA MICHELE", "FRADDOSIO TERESA", "LATORRE MARCO", "LOPEZ VITO", "MASELLI MICHELA", "NODARISHVILI SABA", "ORESTE DANIELE", "ROSELLI ANDREA", "SABBATELLI VITO"],
+            "3ITCM": ["ALBERGO FRANCESCO", "BELVISO MARCO", "BERNARDIS VITO PIO", "CARBONARA GABRIELE", "CAVONE ELEONORA", "CHIBELLI MARTINA", "CITELLI STEFANIA", "CUCUMAZZO NICOLAS", "DE TULLIO RAFFAELE", "FUSARI CHRISTIAN", "GIAMMARIA DOMENICO", "JIN YILE", "LORUSSO GABRIELE", "MITARITONNO DAVIDE", "MIZZI MARZIA", "PARTIPILO MICHELE", "RAM ALESSIA", "RICCHIARI CARLO", "RUGGIERI FRANCESCO", "SASSO LEONARDO", "SCAVO IRENE", "SCHIRALDI CHERTI DANIELE", "SCIACOVELLI LORENZO", "TRIGGIANI CHRISTIAN", "VALLONE SAMUELE", "ZONNO LUIGI"],
+            "3ITET_A": ["ANNOSCIA LORIS", "CARONE MIRKO", "CATACCHIO GABRIELE", "COLANGIULI DARIO", "DE COSMO NICOLA", "DELLA CHIESA GIUSEPPE", "ERAMO ANTONIO", "EVANGELISTA DOMENICO", "GUERRA GABRIELE", "LARICCHIA SAVERIO", "LINSALATA FABRIZIO", "LOTRIGLIO SAMUEL", "MICCOLI KEVIN", "PEZZAROSSA PIETRO", "SCIANNIMANICO GIUSEPPE", "TRAIANI DANIELE", "TRICARICO VITO"],
+            "3ITET_B": ["ADONIA GABRIELE", "ALBERGO NICOLAS", "BELLONE DE GRECIS GIUSEPPE", "CAFAGNO FRANCESCO", "CALDARULO DAVIDE", "CIARFAGLIA LORENZO", "EL BAHLOULI BILAL", "GELAO MARCO", "GIORDANO FABRIZIO", "IUSCO ANTONIO", "KRASNIQI XHEMSIJAN", "LOSACCO GAETANO", "MARCHITELLI GIUSEPPE", "MASELLI FLAVIO", "MENOLASCINA DANIELE", "MURGU LEONARDO CONSTANTIN", "NACCI ALESSIO", "PLANTAMURA GIUSEPPE"],
+            "3ITEC": ["ABBATICCHIO DENNIS", "ARMENISE SAVERIO", "BELVISO NICOLA", "BOCCUTO CRISTIAN", "BOGGIA ENRICO", "CAGGIANELLI SAMUEL", "CLARIZIO GABRIELE", "CORDASCO DAVIDE", "CUTRIGNELLI MARCO", "INSALATA CHRISTIAN", "LOIACONO NICOLAS", "MILELLA MAURIZIO", "PASTORE FELICE", "PISANELLI NICOLA", "RIZZUTI MATTIA", "ROTUNNO GABRIEL", "SPILOTROS NICOLO'", "TANGORRA DAVIDE", "TOWFIQ JOBAIR KADER", "TRIGGIANESE GIAMBATTISTA", "TUNZI NICOLA"],
+            "3ITIA_A": ["ABBRESCIA NICOLO'", "ANNOSCIA LUCA", "CALIA FRANCESCO", "CAMPO GABRIELE", "COLETTA DOMENICO", "D'ELIA LEONARDO", "DENTAMARO ANTONIO", "FATTIZZI GIANROCCO", "FORTUNATO VINCENZO", "KHAN SAIF", "MARTELLINO NICOLAS", "NIGATU SILAS FITSUM", "PASTORE ROSSI FRANCESCO", "RESCIGNO FRANCESCO SAVERIO", "SFORZA GIUSEPPE", "SIGNORILE STEFANO", "SPATARO DANIELE", "VERRASTRO MARCO"],
+            "3ITIA_B": ["ABBINANTE CHRISTIAN", "ANACLERIO NICOLE", "BONERBA MARCO", "BOTTALICO MATTEO", "CAPRIATI DANIELE", "CERIOLA ALESSANDRO", "CHIECHI SAMUELE", "D'ERASMO NICOLA", "FINESTRONE DAVIDE", "GRANATA ISABEL", "IACOBONE MICHELE RAFFAELE", "IUSCO DOMINICK", "MARRAFFA GABRIEL", "MASTRONARDI MICHELE", "UNGARO EMANUELE", "VITI VALENTINA"],
+            "3ITIA_C": ["BASSETTI KEVIN", "BOTTA ALESSANDRO", "CAPUTO GIUSEPPE", "CARANNANTE GABRIELE", "CASTELLANO GABRIELE", "CIPOLLA GABRIELE", "CIRACI GABRIEL", "DENTUTO CRISTIAN", "FABBRONI GIULIO", "FIORE SABINO FRANCESCO", "GENCHI CARMINE MATTIA", "LACALAMITA CHRISTIAN", "LAPOLLA VINCENZO", "MONTESANO MATTEO FRANCESCO", "PAPA EMANUELE BRUNO", "PETTI GABRIELE", "PITEO GABRIELE KAROL", "VIGNOLA ANDREA", "ZIPPARI GIUSEPPE"],
+            "4ITCA_A": ["AHMAD JANNET", "BIANCOFIORE VALERIO", "CAIATI FRANCESCO", "CARELLA BARBARA MARIA", "DE MARZO MARCO FRANCESCO", "DE MOLA NICOLE", "FANELLI GRETA", "GIOVANNELLI GIUSEPPE ANTONIO", "GUERRA GIUSEPPE", "LACALAMITA GIOVANNI", "LARASPATA VALERIA", "LATILLA NICOLA", "MANGIALAVORI FRANCESCO", "PACUCCI ISABELLA", "PACUCCI NICOLA", "PISCOPO FRANCESCO", "POMES DARIO", "RUGGIERO SANTE", "SIRAGO RAFFAELE"],
+            "4ITCA_B": ["ABBATESCIANNI DAVIDE", "BACCELLIERE LUCA LAPO", "CARBONARA FRANCESCO", "CATALANO PAOLO", "DIFINO DARIO", "GIULIANI GABRIELE", "GRIMALDI GIORGIO", "LAVOPA FLAVIO", "LELLA RAFFAELE", "LOBEFARO FABIANA", "MAGGI NICOLA", "MICUNCO ANTONIO", "MONNO DANIELE", "NOMPLEGGIO ANDREA", "PACUCCI ANNARITA", "PALUMBO ELENA", "RUCCIA GIUSEPPE", "SABATO ROCCO", "SORINO GIANVITO"],
+            "4ITCM": ["BALICE ANTONIO", "BARLETTA FRANCESCO PAOLO", "CAPUTO MICHELE", "DE MASTRO GIOVANNI", "D'ONGHIA ENRICO", "LEGROTTAGLIE ANGELO", "LOSACCO FABRIZIO", "MANCINI GAETANO", "PALMISANO FRANCESCO PIO", "PERRUCCI DOMENICO", "ROMITO DONATELLO", "SALE DENNY", "SALLUSTIO MAURO LUIGI", "SURJA PRATTOY BARUA", "TOMASICCHIO ALBERTO"],
+            "4ITEC": ["ABANICO ASHLYN", "ABBRESCIA ANDREA", "ABRAMIAN ERNEST", "ACCETTURA DOMENICO", "BARBA ALESSANDRO", "BIANCOFIORE EMANUELE", "CAFORIO CLAUDIA", "CELANO GIUSEPPE", "DE CARNE ANDREA", "FANELLI LUCA", "FRADDOSIO DAVIDE", "GRECO GIOVANNI PAOLO", "GUAGLIANONE KEVIN", "IACOVAZZI ANDREA", "KARIM ABDELJALIL", "LAMACCHIA MATTIA", "LUCCHESE FABRIZIO", "PEZZUTO ANDREA", "QUADRELLO EMANUELE", "SCIACQUA LORIS", "TANGARI MAURO", "VERGARI ALBERTO EMANUELE"],
+            "4ITET": ["BELLE' ANTONIO", "BIONDI ERRICO", "BRUCOLI DANIELE PIO", "CATACCHIO GIUSEPPE JUNIOR", "DI PEDE VITO", "FERRARA MARTIN NICOLAS", "GATTA GABRIELE", "GENCHI KEVIN", "LACRIOLA NICOLO'", "LISENO GIULIA", "ROSATI VINCENZO", "RUTIGLIANO UMBERTO", "SASSANELLI PIETRO", "SPADA GIUSEPPE", "STRAGAPEDE MICHELE", "VALERIO MARCO DOMENICO"],
+            "4ITIA_A": ["ALBANESE MATTIA", "CARBONARA NICOLO'", "CASALINO NICCOLO' MARIA", "CASSANO SAMUELE", "CAVALIERE MATTIA", "DE BELLIS GIUSEPPE", "DE PACE NICHOLAS", "GANZERLI GABRIELE", "GUZMAN MATA MIGUEL ANTONIO", "LAROCCHIA CARLO", "LECCE EDOARDO", "LEPORE ALESSANDRO", "MAGGI FRANCESCO", "MONTEFINESE VITTORIO", "PECORELLI CRISTIANO", "PETTI FRANCESCO", "ROMITO NICOLA", "SBLENDORIO GIUSEPPE LUIGI", "VITERBO DONATO FRANCESCO"],
+            "4ITIA_B": ["BORDIGNON VITTORIO", "CHEN XINYU", "COSTANTINO ANDREA", "DE LUCA GIANLEONARDO", "DI CAGNO FEDERICO VITTORIO", "DILISO DANILO", "EPIFANIA PASQUALE", "FLACCO ALESSANDRO", "LORUSSO PASQUALE", "MAFFEI GABRIELE", "MARTIRADONNA DOMENICO", "MORRONE FRANCESCO SAVERIO", "NASCHETTI ALESSANDRO", "SCOLLATO LUIGI", "SILVESTRI FABRIZIO", "TAMMA ALESSANDRO"],
+            "4ITIA_C": ["ALTIERI CRISTIANO", "BARILE MATTEO", "CHIAPPARINO DAVIDE", "CONSONNI ANDREA", "DE LELLIS FABRIZIO GIOVANNI", "FANELLI GABRIELE", "LAZZO STEFANIA", "MASTROMARCO PIETRO", "MIDILI GIUSEPPE", "RANA FLAVIO", "SCARAMUZZI EMANUELE", "TARRICONE FABIO", "TRENTADUE CHRISTIAN", "VALENTE LEONARDO"],
+            "5ITCA_A": ["ABBINANTE SABINO", "BRUNO NICOLA", "CARDONE GIOVANNI", "COLAMOREA MARTINA", "D'ALESSANDRO CARLO", "DAMATO FRANCESCO", "DE DURO SEBASTIANO MARCO", "DE GREGORIO MICHELE", "DELLE FONTANE FEDERICO", "DI CORRADO MARCO", "FALCICCHIO FRANCESCO", "FIORE FRANCESCO", "LACALAPRICE MARCO", "MARINO ILARIA", "MASTROLONARDO IVAN", "MONDELLI FRANCESCO SAVERIO", "MONNO MARCO", "NATILLA ALESSANDRO", "PERRINI MADDALENA", "PETAROSCIA ALESSIO", "QUATRARO FRANCESCO", "ROTUNNO ANNA", "SCHINO MICHELE", "STRIPPOLI CORRADO", "TOMANELLI VITO FRANCESCO", "ZACCARO MATTIA PIO"],
+            "5ITCA_B": ["ADRI LAURA", "ANNICELLI GABRIELE", "ARMENTI ALESSANDRO", "BELLANOVA MARCO", "CALABRESE SILVIA", "CASTORE EMANUELE", "DAMMICCO FLAVIA", "DIANA MIRCO", "FERRANTE LUCA", "GRANDE GABRIELLA", "LA FORGE DAVIDE", "LACALENDOLA MARCO", "LANAVE CHRISTIAN", "OSES MAYA MAURO ALEJANDRO", "RIGLIETTI FRANCESCO", "ROPPO ROBERTO BRUNO", "SARTORIO JACOPO PIETRO", "SCHIRONE DAVIDE", "TRAVERSA ARTIOM FRANCESCOPIO"],
+            "5ITCM": ["ABRAR AMIMA", "AMBRA DANIELE", "BERNARDIS SALVATORE", "BRANDONISIO DAVIDE", "BRUNI NICOLO'", "CAMPO NICOLO'", "CASTRIOTA SCANDERBEGH ANGELO", "D'ALENA CHRISTIAN", "DIANA ANTONIO", "GRECO NICOLA ANTONIO", "LORUSSO DANIELE", "MALERBA DOMENICO CHRISTIAN", "MYFTARI KEVIN", "NARDELLI GRETA", "NIGATU PAOLOS FITSUM", "PARIBONI MARCO", "PERRINI ENG THOM", "SALIANI GIUSEPPE", "SARNELLI FRANCESCO RAFFAELE", "SCATTARELLA STEFANO", "STOLA LUIGI", "TAMMARO GIOVANNI", "TORNESELLO MARCO"],
+            "5ITEC": ["ALAM SAZZAD", "BISANTI ANTONIO", "CARAMIA ANDREA", "FALCO NICOLAS", "GIANNELLI VITO ALESSANDRO", "GRAMEGNA ALEX", "GRECO FRANCESCO", "LALARIO FRANCESCO", "LOLLINO DOMENICO", "LORUSSO NICOLA", "MARZIANI ALESSIO", "MASCIOPINTO GIUSEPPE", "MENOLASCINA DANIELE", "MINCUZZI MARTINA", "MUOLO ABINET", "ORTIZ VICTOR", "PACUCCI FLAVIO ANTONIO", "PROFETA VITO", "PROSCIA PASQUALE", "RONZULLI ANDREA CAROL", "SASANELLI FRANCESCO PIO", "SCALERA FRANCESCO", "SERAFINI ALESSANDRO", "SHKRELI FLORJAN"],
+            "5ITET": ["ABBINANTE SAMUEL", "ALFONSO VINCENZO", "AMICONE FLAVIO FELIPE", "ANTONACCI NICOLA", "ANTONACCI PAOLO", "BARILE MARIO", "BAVARO BIAGIO", "BOSCO ANTONIO", "CARBONARA SERGIO", "CARICOLA ANDREA", "DE PASQUALE FRANCESCO", "DE SANDI GIOVANNI CARMINE", "DI COSTANZO LUCA", "FIORE NICOLA", "FRANCO VITO", "FUSANO ANTONIO", "LAMPARELLI VITO FLAVIO", "MANCINI ANTONIO", "MARTINELLI LORENZO", "MISCEO DANIELE", "PONTRELLI IGNAZIO", "PROSCIA VITO", "SCANNICCHIO LEONARDO", "TANZI FABIO", "VINCI DAVIDE", "VINCI EMILIO"],
+            "5ITIA_A": ["AMORUSO NICOLAS PIO", "ARESTA SIMONE", "BELLAMIA STEFANO", "CALIANDRO FRANCESCO MARIA", "CAPASSO ANTONELLO", "CARBONARA ALESSANDRO", "CARBONARA LUCA", "COLUCCI ALESSANDRO", "D'ASTICI FRANCESCO", "FAZIO GIUSEPPE SIMONE", "GIULIANI ANDREA PIO", "GRANATA CHRISTIAN DOMINICK", "LABARILE ORONZO", "LOIOTILE MATTIA", "LORUSSO ALESSIO", "MARZULLO MATTIA", "PARTIPILO MATTIA", "PEPE ALESSANDRO", "PROSCIA KAYQUE", "ROMITO GIACOMO", "SALHAN KABIR", "SANTORSOLA GABRIELE", "SANTORSOLA MATTIA", "SCIACOVELLI GIOVANNI", "SEQUESTRO VITTORIO", "TRAVERSA FLAVIO"],
+            "5ITIA_B": ["ACQUAVIVA GABRIELE", "CHIURLIA DANIELE", "CLEMENTE FEDERICO", "COLOMBO CARLO", "DE TOMA MARIO", "DENTAMARO ALESSIO", "DI BISCEGLIE DOMENICO", "DI NOIA ANDREA", "FANELLI ANTONIO", "GELAO KAROL", "GRIGIOTTI GABRIELE", "HOSSAIN MUBARAK", "INDINI GIUSEPPE", "LATORRE ALESSANDRO", "MARMO DANIELE", "MUGIONE GIUSEPPE", "NOCELLA DAVIDE", "SETTANNI ANTONIO FILIPPO", "SIGNORE GIACOMO ANTONIO", "TIMEO CLAUDIO"],
+            "5ITIA_C": ["ALBA NICOLA", "BUSCO FRANCESCO", "CARAVELLA LUCIANO", "CARONE ALESSANDRO", "DE IANNI ANDREA", "DE LUCCI SIMONE", "DI MASO DOMENICO", "FRANCO ANTONIO LEON", "GENTILE FABIO", "GRANDE GIACOMO", "GRIMALDI AURORA", "LAZZO VITTORIO", "MALTARINI FRANCESCO PIO", "MONNO MATILDA", "PATANO MICHELANGELO", "PETRAROLO LUCA", "PICCINNO FEDERICO", "PONTRELLI NICOLO'", "RACANO GIUSEPPE", "ROCA SEBASTIANO LUCA PIETRO", "RUGGIERI ROBERTO", "STRAGAPEDE ALBERTO", "STRANIERO ROBERTO", "STRISCIULLO MATTIA"],
+            "3ITES": ["ACCETTURA MATTIA", "ALBERGA ANTONIO", "ARESTA FRANCESCO PIO", "BAH ABDULAYE", "BENEDETTO MARCO", "CASTORE SILVANO", "COLACICCO GIOVANNI", "DE BELLIS DANILO NATALE", "DIACHKINA ANNA", "DIALLO AHMADOU", "GATTA PASQUALE", "LA PERA ALESSANDRO", "LADISA MICHELE", "LASTILLA FRANCESCO CHRISTIAN", "LATORRE LORENZO", "MARINO ALESSANDRO", "MATA MEDINA SIMARA DE LA TRINIDAD", "MILANO GIOVANNI", "MILELLA GENNARO", "MILELLA IVAN", "PASCULLI GAETANO", "PATRUNO ANTONIO", "PELLEGRINO GIOVANNI", "ROMANOV OLEKSANDR", "RUBINI VITO NICOLA", "SANGARE IBRAHIM", "SCIACOVELLI DOMENICO", "SCIASCIA GIOVANNI", "SFORZA FEDERICO", "TEDESCHI GABRIELE"],
+            "4ITES": ["ARDEI FRANCESCO", "BRATTA CARMINE", "CARONE NICOLAS", "CECINATI NAOMI", "DAMMICCO FABIO", "DE TULLIO SAVERIO", "DELL'AQUILA ANTONIO", "FRAPPAMPINA VITANTONIO", "GERNONE FRANCESCO", "LACRIOLA NICOLA", "LANDOLFI FABIO", "NISI DARIO", "PROFETA VITO", "ROMITO DOMENICO", "SAVARESE CRISTIAN", "SGOBBA GIANLUCA", "TAHIROU CHERIF DINE", "VENKETASAMY TANUJA", "VENKETASAMY WENDA"],
+            "5ITES": ["ARMENISE GIUSEPPE", "BALDASSARRE MICHELE", "BORDA LUIS MOISES", "BUSCO LUIGI", "CATACCHIO NICOLA", "CIRILLO LUCA", "COLME DAVIDE", "DE FANO GIOVANNI", "DIALLO ABDOURAHAMANE OURY", "FICARELLA LUIGI", "FORNARELLI FABRIZIO", "GRANDOLFO WALTER", "HOYOS CASTANO JEINS", "LACITIGNOLA PIETRO", "LOCORRIERE GABRIELE", "LOCORRIERE MARCO", "LOSACCO NICOLA", "MELE MAURIZIO", "MITOLA GIOVANNI", "MUCIACCIA FRANCESCO", "SAPONARO ANNAMARIA"]
+        };
+        const studentesse = {
+            "1A": ["BLASI ELENA", "MANDOLA MARTINA", "MEREUTA ADELINA", "PASTORE GRETA"],
+            "1B": ["CALABRESE ALESSIA", "CUZZI ANNA MARIA", "LEPORE MARIA", "MALTONE LUCIA", "MARCHITELLI ANNALISA", "PILOLLA CAROLINE"],
+            "1E": ["GELAO GIULIA", "IANNACCONE ALESSIA", "JAMAL SHURUYA"],
+            "1H": ["BHUIYAN NAFISA KAISER", "HOSSAIN SUBAITA", "MOW MOWMITA BARUA", "ZACCHEO MICHELLE"],
+            "2A": ["CAMPANELLI GIULIA", "CAVALIERE ANNA", "CENKA MIKAELA", "COLACICCO LUCIA", "LABBRINO FRANCESCA", "MINCUZZI MARIASTELLA", "TROCCOLI ALESSIA", "VILLANI CHIARA"],
+            "2B": ["ARMENISE MARIANNA", "BONANTE LOREDANA", "COZZI FEDERICA", "LOSACCO ANNA", "MASTROMARINO MIRIAM", "PICCIALLO KLARISSA", "RIZZI ELIANA", "TOLENTINO MARMOLEJOS DARLENY"],
+            "2D": ["CARULLI CLAUDIA", "FICELE GIORGIA"],
+            "2E": ["NONIKASHVILI MARIAMI"],
+            "2I": ["CORALLO DALILA", "FERRARA MARISOL LOLA", "VERGARA SOFIA"],
+            "3ITCA_A": ["CARICOLA GIORGIA", "GNONI CHIARA", "ZACCARIA NOEMI"],
+            "3ITCA_B": ["FANTASIA NOEMI", "MAGALETTI SIMONA", "MARI MARTINA", "SCHIAVONE GIORGIA", "VENKETASAMY VALENTINA"],
+            "3ITCA_C": ["AGOLLI ARMANDA", "DE IURE ERIKA", "FRADDOSIO TERESA", "MASELLI MICHELA"],
+            "3ITCM": ["CAVONE ELEONORA", "CHIBELLI MARTINA", "CITELLI STEFANIA", "MIZZI MARZIA", "RAM ALESSIA", "SCAVO IRENE"],
+            "3ITIA_B": ["ANACLERIO NICOLE", "GRANATA ISABEL", "VITI VALENTINA"],
+            "4ITCA_A": ["AHMAD JANNET", "CARELLA BARBARA MARIA", "DE MOLA NICOLE", "FANELLI GRETA", "LARASPATA VALERIA", "PACUCCI ISABELLA"],
+            "4ITCA_B": ["LOBEFARO FABIANA", "PACUCCI ANNARITA", "PALUMBO ELENA"],
+            "4ITEC": ["ABANICO ASHLYN", "CAFORIO CLAUDIA"],
+            "4ITET": ["LISENO GIULIA"],
+            "4ITIA_C": ["LAZZO STEFANIA"],
+            "5ITCA_A": ["COLAMOREA MARTINA", "MARINO ILARIA", "PERRINI MADDALENA", "ROTUNNO ANNA"],
+            "5ITCA_B": ["ADRI LAURA", "CALABRESE SILVIA", "DAMMICCO FLAVIA", "GRANDE GABRIELLA"],
+            "5ITCM": ["ABRAR AMIMA", "NARDELLI GRETA"],
+            "5ITEC": ["MINCUZZI MARTINA"],
+            "5ITIA_C": ["GRIMALDI AURORA", "MONNO MATILDA"],
+            "3ITES": ["MATA MEDINA SIMARA DE LA TRINIDAD"],
+            "4ITES": ["CECINATI NAOMI", "VENKETASAMY TANUJA", "VENKETASAMY WENDA"],
+            "5ITES": ["SAPONARO ANNAMARIA"]
+        };
+
+        function numeraDisc() {
+            let max = 0;
+            document.querySelectorAll('#dynamic-odg-list label').forEach(l => { const n = parseInt(l.textContent); if (n > max) max = n; });
+            document.querySelectorAll('.num-disc').forEach(e => e.textContent = (max + 1) + '.');
+        }
+
+        function aggiornaCorsoDisc() {
+            const c = document.getElementById('selectClasse').value;
+            document.body.classList.toggle('serale', /S$/.test(c));
+            popolaSelectAlunni();
+            aggiornaTuttiBlocchiDisc();
+        }
+
+        function applicaDisciplinare() {
+            const si = document.getElementById('toggleDisciplinare').value === 'SI';
+            document.body.classList.toggle('disciplinare', si);
+            const lista = document.getElementById('disc-blocchi');
+            if (si && lista.children.length === 0) addBloccoDisc();
+            numeraDisc();
+            gestisciModalita();
+        }
+
+        // Forme in base al genere dello studente scelto; con "Altro..." resta la barra
+        function formeStudente(nome) {
+            const c = document.getElementById('selectClasse').value;
+            const f = (studentesse[c] || []).includes(nome);
+            const m = !f && (datiAlunni[c] || []).includes(nome);
+            if (f) return { dello: 'della studentessa', lo: 'la studentessa', Lo: 'La studentessa', conv: 'convocata', cong: 'Congedata', congF: 'Congedati i familiari/tutori e la studentessa' };
+            if (m) return { dello: 'dello studente', lo: 'lo studente', Lo: 'Lo studente', conv: 'convocato', cong: 'Congedato', congF: 'Congedati i familiari/tutori e lo studente' };
+            return { dello: 'dello studente/della studentessa', lo: 'lo studente/la studentessa', Lo: 'Lo studente/la studentessa', conv: 'convocato/a', cong: 'Congedato/a', congF: 'Congedati i familiari/tutori e lo studente/la studentessa' };
+        }
+
+        // "si collegano" solo se la riunione è esclusivamente online, altrimenti "partecipano"
+        function verbiPartecipazione() {
+            const on = document.getElementById('modalitaOnline').checked;
+            const pres = document.getElementById('modalitaPresenza').checked;
+            return (on && !pres) ? { pl: 'si collegano alla riunione', sg: 'si collega alla riunione' }
+                                 : { pl: 'partecipano alla riunione', sg: 'partecipa alla riunione' };
+        }
+
+        function aggiornaBloccoDisc(b) {
+            const si = b.querySelector('.disc-famiglia').value === 'SI';
+            b.querySelectorAll('.fam-si').forEach(e => e.style.display = si ? '' : 'none');
+            b.querySelectorAll('.fam-no').forEach(e => e.style.display = si ? 'none' : '');
+            b.querySelector('.oss-blocco').style.display = b.querySelector('.disc-oss').value === 'SI' ? '' : 'none';
+            const sel = b.querySelector('select.sel-alunno');
+            const nome = sel && sel.value !== '_altro_' ? sel.value : '';
+            const f = formeStudente(nome);
+            ['dello', 'lo', 'Lo', 'conv', 'cong', 'congF'].forEach(k => b.querySelectorAll('.b-' + k).forEach(e => e.textContent = f[k]));
+            const v = verbiPartecipazione();
+            b.querySelectorAll('.v-pl').forEach(e => e.textContent = v.pl);
+            b.querySelectorAll('.v-sg').forEach(e => e.textContent = v.sg);
+        }
+
+        function aggiornaTuttiBlocchiDisc() {
+            document.querySelectorAll('.disc-blocco').forEach(aggiornaBloccoDisc);
+        }
+
+        function rimuoviBloccoDisc(btn) {
+            btn.closest('.disc-blocco').remove();
+        }
+
+        function addBloccoDisc() {
+            const b = document.createElement('div');
+            b.className = 'disc-blocco';
+            const sp = k => `<span class="b-${k}"></span>`;
+            b.innerHTML = `
+                <div class="no-print riga-ctrl">
+                    <span class="text-sm font-semibold text-gray-600">Studente/studentessa</span>
+                    <button type="button" onclick="rimuoviBloccoDisc(this)" class="bg-red-500 hover:bg-red-600 text-white text-xs py-1 px-2 rounded-lg" style="background:#ef4444;">Rimuovi</button>
+                </div>
+                <p class="mb-1 font-semibold">Provvedimento disciplinare a carico ${sp('dello')}:</p>
+                <div class="mb-2">${campoAlunno()}</div>
+                <div class="domanda-box no-print">
+                    <span class="solo-diurno">I familiari/tutori partecipano alla riunione?</span><span class="solo-serale">Lo studente/la studentessa partecipa alla riunione?</span>
+                    <select class="disc-famiglia" onchange="aggiornaBloccoDisc(this.closest('.disc-blocco'))">
+                        <option value="SI" selected="selected">Sì</option>
+                        <option value="NO">No</option>
+                    </select>
+                </div>
+                <p class="mb-2"><span class="fam-si">Alle ore <input type="time" class="disc-campo"> <span class="solo-diurno"><span class="v-pl"></span>, regolarmente convocati, i familiari/tutori ${sp('dello')}.</span><span class="solo-serale"><span class="v-sg"></span>, regolarmente ${sp('conv')}, ${sp('lo')}.</span></span><span class="fam-no" style="display:none;"><span class="solo-diurno">I familiari/tutori ${sp('dello')}, regolarmente convocati, non <span class="v-pl"></span>.</span><span class="solo-serale">${sp('Lo')}, regolarmente ${sp('conv')}, non <span class="v-sg"></span>.</span></span></p>
+                <p class="mb-1">Il Consiglio di Classe procede all’esame dei fatti contestati<span class="fam-si"> e all’audizione ${sp('dello')}<span class="solo-diurno"> e dei familiari/tutori</span></span>:</p>
+                <textarea class="form-textarea" placeholder="Esposizione dei fatti, eventuale audizione, discussione..."></textarea>
+                <p class="mt-3 mb-1"><span class="fam-si"><span class="solo-diurno">${sp('congF')}, il</span><span class="solo-serale">${sp('cong')} ${sp('lo')}, il</span></span><span class="fam-no" style="display:none;">Il</span> Consiglio di Classe, dopo ampia discussione, delibera
+                    <select class="disc-campo">
+                        <option value="all'unanimità" selected="selected">all'unanimità</option>
+                        <option value="a maggioranza">a maggioranza</option>
+                    </select>
+                    quanto segue:</p>
+                <textarea class="form-textarea" placeholder="Provvedimento deliberato (tipo di sanzione, durata, eventuale conversione in attività a favore della comunità scolastica)..."></textarea>
+                <div class="domanda-box no-print mt-3">
+                    Vuoi aggiungere ulteriori osservazioni?
+                    <select class="disc-oss" onchange="aggiornaBloccoDisc(this.closest('.disc-blocco'))">
+                        <option value="NO" selected="selected">No</option>
+                        <option value="SI">Sì</option>
+                    </select>
+                </div>
+                <div class="oss-blocco mt-2" style="display:none;">
+                    <p class="mb-1">Ulteriori osservazioni:</p>
+                    <textarea class="form-textarea" placeholder="Scrivi qui le ulteriori osservazioni..."></textarea>
+                </div>`;
+            document.getElementById('disc-blocchi').appendChild(b);
+            b.querySelectorAll('textarea').forEach(t => t.addEventListener('input', onTextareaInput));
+            aggiornaBloccoDisc(b);
+        }
+
+        // --- Elenco alunni nei menu ---
+        function getAlunniClasse() {
+            const c = document.getElementById('selectClasse').value;
+            return datiAlunni[classeMap[c] || c] || [];
+        }
+        function opzioniAlunni(valore) {
+            const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+            let html = '<option value="">Seleziona studente/essa...</option>';
+            getAlunniClasse().forEach(n => { html += `<option value="${esc(n)}"${n === valore ? ' selected' : ''}>${esc(n)}</option>`; });
+            html += `<option value="_altro_"${valore === '_altro_' ? ' selected' : ''}>Altro...</option>`;
+            return html;
+        }
+        function campoAlunno() {
+            return `<select class="disc-campo w-full sel-alunno" onchange="toggleAltroAlunno(this)">${opzioniAlunni('')}</select>` +
+                   `<input type="text" class="disc-campo w-full mt-1 altro-alunno" placeholder="Cognome e Nome..." style="display:none;">`;
+        }
+        function toggleAltroAlunno(sel) {
+            const input = sel.nextElementSibling;
+            if (input && input.classList.contains('altro-alunno')) input.style.display = sel.value === '_altro_' ? '' : 'none';
+            const b = sel.closest('.disc-blocco');
+            if (b) aggiornaBloccoDisc(b);
+        }
+        function popolaSelectAlunni() {
+            const elenco = getAlunniClasse();
+            document.querySelectorAll('select.sel-alunno').forEach(sel => {
+                let valore = sel.value;
+                if (valore !== '_altro_' && !elenco.includes(valore)) valore = '';
+                sel.innerHTML = opzioniAlunni(valore);
+                sel.value = valore;
+                toggleAltroAlunno(sel);
+            });
+        }
+
+        // Stampa: nei blocchi disciplinari i campi diventano testo nella frase
+        function preparaStampaDisc() {
+            pulisciStampaDisc();
+            document.querySelectorAll('#sezione-disc select, #sezione-disc input').forEach(el => {
+                if (el.closest('.no-print') || el.classList.contains('altro-alunno')) return;
+                let t;
+                if (el.tagName === 'SELECT') {
+                    if (el.value === '_altro_') { const i = el.nextElementSibling; t = i ? i.value.trim() : ''; }
+                    else t = el.value ? el.options[el.selectedIndex].text : '';
+                } else t = el.value.trim();
+                const sp = document.createElement('span');
+                sp.className = 'disc-print' + (el.classList.contains('sel-alunno') ? ' font-semibold' : '');
+                sp.textContent = t || '………';
+                el.classList.add('disc-nascosto');
+                const dopo = el.classList.contains('sel-alunno') && el.nextElementSibling ? el.nextElementSibling : el;
+                dopo.insertAdjacentElement('afterend', sp);
+            });
+            document.querySelectorAll('#sezione-disc .altro-alunno').forEach(i => i.classList.add('disc-nascosto'));
+        }
+        function pulisciStampaDisc() {
+            document.querySelectorAll('.disc-print').forEach(e => e.remove());
+            document.querySelectorAll('.disc-nascosto').forEach(e => e.classList.remove('disc-nascosto'));
+        }
+        window.addEventListener('beforeprint', preparaStampaDisc);
+        window.addEventListener('afterprint', pulisciStampaDisc);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const c = document.getElementById('selectClasse').value;
+            document.body.classList.toggle('serale', /S$/.test(c));
+            if (document.querySelectorAll('.disc-blocco').length === 0) popolaSelectAlunni();
+            applicaDisciplinare();
+            aggiornaTuttiBlocchiDisc();
+            ['modalitaOnline', 'modalitaPresenza'].forEach(id => document.getElementById(id).addEventListener('change', aggiornaTuttiBlocchiDisc));
+        });
+
 
         // --- INIZIO DATI RAPPRESENTANTI (NUOVO) ---
         // Dati popolati dai CSV forniti
@@ -2764,6 +3044,7 @@ gw-radio label.gw-radio__input-label u {
             }
 
             nextOdgPoint++; // Incrementa per il prossimo click
+            numeraDisc();
         }
 
         // Funzione per aggiornare il titolo nello Svolgimento
@@ -2786,6 +3067,7 @@ gw-radio label.gw-radio__input-label u {
                 svolgimentoItem.remove();
             }
             // Non decrementiamo nextOdgPoint per semplicità
+            numeraDisc();
         }
 
 
@@ -3017,8 +3299,10 @@ function gestisciModalita() {
     }
 
     // Logica "Online"
+    const disc = document.body.classList.contains('disciplinare');
+    cellaGaranzia.colSpan = disc ? 2 : 1;
     if (checkOnline.checked) {
-        cellaCodice.style.display = 'table-cell'; // Mostra cella
+        cellaCodice.style.display = disc ? 'none' : 'table-cell'; // con Camelot niente codice riunione
         cellaGaranzia.style.display = 'table-cell'; // Mostra cella
     } else {
         cellaCodice.style.display = 'none'; // Nascondi cella
@@ -3398,6 +3682,9 @@ function gestisciModalita() {
             nextOdgPoint = 1; // Resetta il contatore
             document.getElementById('dynamic-odg-list').innerHTML = '';
             document.getElementById('dynamic-svolgimento-points').innerHTML = '';
+            document.getElementById('disc-blocchi').innerHTML = '';
+            document.getElementById('toggleDisciplinare').value = 'NO';
+            applicaDisciplinare();
             
             aggiornaFirmaSegretario(); // Resetta firma segretario
              // Resetta firma coordinatore
@@ -3423,6 +3710,23 @@ gestisciModalita();
     </script>
 
 <style>
+body.serale .solo-diurno, body:not(.serale) .solo-serale { display: none !important; }
+body:not(.disciplinare) .solo-disc { display: none !important; }
+body.disciplinare .solo-meet { display: none !important; }
+.domanda-box { background: #eff6ff; border: 1px dashed #93c5fd; border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin-bottom: 0.75rem; font-size: 0.875rem; }
+.domanda-box select { border: 1px solid #d1d5db; border-radius: 0.25rem; padding: 0.1rem 0.3rem; margin-left: 0.5rem; background: #fff; }
+.disc-blocco { border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 1rem; background: #fcfcfd; }
+.disc-blocco .riga-ctrl { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.disc-campo { border: 1px solid #d1d5db; border-radius: 0.25rem; padding: 0.15rem 0.35rem; background: #fff; }
+.disc-campo.w-full { width: 100%; }
+.disc-print { display: none; }
+.mb-1 { margin-bottom: 0.25rem; }
+@media print {
+  .disc-blocco { border: none; padding: 0; background: transparent; margin-bottom: 0.8rem; }
+  .disc-nascosto { display: none !important; }
+  .disc-print { display: inline !important; }
+  .domanda-box { display: none !important; }
+}
 @media print {
   textarea {
     display: none !important;
@@ -3554,6 +3858,7 @@ function downloadHTML() {
     const fileName = `Verbale_${classeNome}_${dataFormatted}_${oraFormatted}.html`;
 
     // 5. Crea il file e scarica
+    pulisciStampaDisc();
     const htmlContent = document.documentElement.outerHTML;
     const blob = new Blob([htmlContent], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
